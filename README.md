@@ -46,9 +46,9 @@ pnpm db:seed
 pnpm dev
 ```
 
-The API will be available at:
+The API will be available at `http://localhost:8080`.
 
-`http://localhost:8080`
+If that port is already in use, start the server with `PORT=18080 pnpm dev` and use `18080` in the examples below. A plain `404 Not Found` from `8080`, with no JSON body, means another process is answering there. This API's missing routes return `{"error":{"code":"NOT_FOUND","message":"Not found."}}`.
 
 You can verify that everything is running by visiting `GET /health`, which returns:
 
@@ -154,51 +154,11 @@ When updating a note, the client must include the timestamp from the version it 
 
 The existing note is left unchanged when a conflict occurs. This prevents one user's changes from silently overwriting another user's work.
 
-## Example: Creating and Sharing a Team
+## Example: Seeded teams and notes
 
-The following example walks through signing up a new user, creating a team, and adding an existing user as a member.
+After `pnpm db:seed`, log in as Ada and Grace. Ada owns `Platform` and her personal team. Grace is a member of `Platform` and owns her own personal team. `Ada's notebook` is on Ada's personal team. `Platform notes` is on `Platform`.
 
-### 1. Create a new account
-
-```bash
-curl -s -X POST http://localhost:8080/api/signup \
-  -H 'content-type: application/json' \
-  -d '{"email":"nico@example.com","password":"password-nico","name":"Nico"}'
-```
-
-Copy the returned authentication token for the next requests.
-
-### 2. Create a team
-
-```bash
-curl -s -X POST http://localhost:8080/api/teams \
-  -H 'content-type: application/json' \
-  -H "authorization: Bearer $TOKEN" \
-  -d '{"name":"Launch"}'
-```
-
-Save the returned team ID as `$TEAM_ID`.
-
-### 3. Add an existing user
-
-Grace already has an account from the seed data, so we can add her directly:
-
-```bash
-curl -s -X POST http://localhost:8080/api/teams/$TEAM_ID/members \
-  -H 'content-type: application/json' \
-  -H "authorization: Bearer $TOKEN" \
-  -d '{"email":"grace@example.com"}'
-```
-
-Grace is now a member of Nico's `Launch` team.
-
-### 4. Verify team access restrictions
-
-The API also enforces access restrictions between personal teams.
-
-For example, Grace should not be able to access notes belonging to Ada's personal team.
-
-First, log in as both users:
+### 1. Log in
 
 ```bash
 curl -s -X POST http://localhost:8080/api/login \
@@ -210,30 +170,47 @@ curl -s -X POST http://localhost:8080/api/login \
   -d '{"email":"grace@example.com","password":"password-grace"}'
 ```
 
-Copy the returned tokens into `$ADA_TOKEN` and `$GRACE_TOKEN`.
+Copy `token` from each response into `$ADA_TOKEN` and `$GRACE_TOKEN`.
 
-Retrieve Ada's teams:
+### 2. List each person's teams
+
+Ada's list includes her personal team (`"personal": true`) and `Platform` (`"role": "owner"`). Grace's list includes her personal team and `Platform` (`"role": "member"`).
 
 ```bash
 curl -s http://localhost:8080/api/teams \
   -H "authorization: Bearer $ADA_TOKEN"
+
+curl -s http://localhost:8080/api/teams \
+  -H "authorization: Bearer $GRACE_TOKEN"
 ```
 
-Then retrieve the notes belonging to Ada's personal team:
+Copy Ada's personal team id and the `Platform` team id from those responses.
+
+### 3. Read the shared note
+
+Both tokens can list notes on `Platform`. The title is `Platform notes`.
+
+```bash
+curl -s http://localhost:8080/api/teams/$PLATFORM_TEAM_ID/notes \
+  -H "authorization: Bearer $ADA_TOKEN"
+
+curl -s http://localhost:8080/api/teams/$PLATFORM_TEAM_ID/notes \
+  -H "authorization: Bearer $GRACE_TOKEN"
+```
+
+### 4. Open Ada's personal note as Grace
+
+List Ada's personal notes with her token, then request that note with Grace's token.
 
 ```bash
 curl -s http://localhost:8080/api/teams/$ADA_PERSONAL_TEAM_ID/notes \
   -H "authorization: Bearer $ADA_TOKEN"
-```
 
-Finally, try accessing Ada's personal note using Grace's token:
-
-```bash
 curl -s http://localhost:8080/api/teams/$ADA_PERSONAL_TEAM_ID/notes/$NOTE_ID \
   -H "authorization: Bearer $GRACE_TOKEN"
 ```
 
-The request returns:
+Grace's request returns:
 
 ```json
 {
@@ -244,9 +221,9 @@ The request returns:
 }
 ```
 
-Notice that the response doesn't reveal the note's title or confirm whether the resource exists. This is intentional and helps prevent users from discovering resources outside their teams.
+The body does not include the title `Ada's notebook`.
 
-## Design Decisions
+## Design choices
 
 There were three areas where I spent the most time evaluating the implementation and its tradeoffs.
 
@@ -284,7 +261,7 @@ This prevents silent overwrites without requiring real-time collaboration or dat
 
 For the scope of this project, I felt this was a reasonable balance between protecting user data and keeping the implementation straightforward.
 
-## Potential Improvements
+## With more time
 
 Given more time, there are a few areas I would consider extending or refining.
 
@@ -305,7 +282,7 @@ Given more time, there are a few areas I would consider extending or refining.
 - Password reset functionality.
 - An OpenAPI specification generated from the existing Zod schemas.
 
-### Things I Would Keep Simple
+### Stop
 
 I would avoid introducing additional permission mechanisms alongside team membership. Per-note sharing, public links, and other access paths would add complexity without being necessary for the current product requirements.
 
