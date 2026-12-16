@@ -23,7 +23,7 @@ describe("personal team", () => {
   });
 
   beforeEach(async () => {
-    await db.execute(sql`truncate table memberships, sessions, teams, users restart identity cascade`);
+    await db.execute(sql`truncate table notes, memberships, sessions, teams, users restart identity cascade`);
   });
 
   afterAll(async () => {

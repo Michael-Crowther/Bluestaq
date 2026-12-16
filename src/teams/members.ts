@@ -1,7 +1,8 @@
 import { and, eq } from "drizzle-orm";
 import type { AppDatabase } from "../db/client";
-import { memberships, teams, users } from "../db/schema";
+import { memberships, users } from "../db/schema";
 import { errorBody } from "../http/error";
+import { membershipFor } from "./access";
 import type { TeamMember } from "./get";
 import { memberEmailSchema, uuidSchema } from "./schema";
 
@@ -19,7 +20,7 @@ export async function addMember(
   teamId: string,
   payload: unknown,
 ): Promise<AddResult> {
-  const actor = await actorMembership(db, actorId, teamId);
+  const actor = await membershipFor(db, actorId, teamId);
   if (!actor) {
     return { status: 404, body: notFound };
   }
@@ -87,7 +88,7 @@ export async function removeMember(
   teamId: string,
   targetUserId: string,
 ): Promise<RemoveResult> {
-  const actor = await actorMembership(db, actorId, teamId);
+  const actor = await membershipFor(db, actorId, teamId);
   if (!actor) {
     return { status: 404, body: notFound };
   }
@@ -120,16 +121,6 @@ export async function removeMember(
     .delete(memberships)
     .where(and(eq(memberships.teamId, teamId), eq(memberships.userId, targetUserId)));
   return { status: 204 };
-}
-
-async function actorMembership(db: AppDatabase, actorId: string, teamId: string) {
-  const [actor] = await db
-    .select({ role: memberships.role, personal: teams.personal })
-    .from(memberships)
-    .innerJoin(teams, eq(memberships.teamId, teams.id))
-    .where(and(eq(memberships.userId, actorId), eq(memberships.teamId, teamId)))
-    .limit(1);
-  return actor ?? null;
 }
 
 function isUniqueViolation(error: unknown): boolean {
