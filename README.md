@@ -161,5 +161,160 @@ The following example walks through signing up a new user, creating a team, and 
 ### 1. Create a new account
 
 ```bash
-curl -
+curl -s -X POST http://localhost:8080/api/signup \
+  -H 'content-type: application/json' \
+  -d '{"email":"nico@example.com","password":"password-nico","name":"Nico"}'
 ```
+
+Copy the returned authentication token for the next requests.
+
+### 2. Create a team
+
+```bash
+curl -s -X POST http://localhost:8080/api/teams \
+  -H 'content-type: application/json' \
+  -H "authorization: Bearer $TOKEN" \
+  -d '{"name":"Launch"}'
+```
+
+Save the returned team ID as `$TEAM_ID`.
+
+### 3. Add an existing user
+
+Grace already has an account from the seed data, so we can add her directly:
+
+```bash
+curl -s -X POST http://localhost:8080/api/teams/$TEAM_ID/members \
+  -H 'content-type: application/json' \
+  -H "authorization: Bearer $TOKEN" \
+  -d '{"email":"grace@example.com"}'
+```
+
+Grace is now a member of Nico's `Launch` team.
+
+### 4. Verify team access restrictions
+
+The API also enforces access restrictions between personal teams.
+
+For example, Grace should not be able to access notes belonging to Ada's personal team.
+
+First, log in as both users:
+
+```bash
+curl -s -X POST http://localhost:8080/api/login \
+  -H 'content-type: application/json' \
+  -d '{"email":"ada@example.com","password":"password-ada"}'
+
+curl -s -X POST http://localhost:8080/api/login \
+  -H 'content-type: application/json' \
+  -d '{"email":"grace@example.com","password":"password-grace"}'
+```
+
+Copy the returned tokens into `$ADA_TOKEN` and `$GRACE_TOKEN`.
+
+Retrieve Ada's teams:
+
+```bash
+curl -s http://localhost:8080/api/teams \
+  -H "authorization: Bearer $ADA_TOKEN"
+```
+
+Then retrieve the notes belonging to Ada's personal team:
+
+```bash
+curl -s http://localhost:8080/api/teams/$ADA_PERSONAL_TEAM_ID/notes \
+  -H "authorization: Bearer $ADA_TOKEN"
+```
+
+Finally, try accessing Ada's personal note using Grace's token:
+
+```bash
+curl -s http://localhost:8080/api/teams/$ADA_PERSONAL_TEAM_ID/notes/$NOTE_ID \
+  -H "authorization: Bearer $GRACE_TOKEN"
+```
+
+The request returns:
+
+```json
+{
+  "error": {
+    "code": "NOT_FOUND",
+    "message": "Not found."
+  }
+}
+```
+
+Notice that the response doesn't reveal the note's title or confirm whether the resource exists. This is intentional and helps prevent users from discovering resources outside their teams.
+
+## Design Decisions
+
+There were three areas where I spent the most time evaluating the implementation and its tradeoffs.
+
+### 1. Team Membership as the Access Control Model
+
+All note access is determined by team membership. Every note belongs to exactly one team, and users must be members of that team to read or modify its notes.
+
+When someone signs up, their personal team and owner membership are created in the same database transaction. Personal teams remain private to their owner.
+
+For shared workspaces, users can create additional teams and add existing accounts as members. Both owners and members can create, update, and delete notes, while only the owner can manage team membership.
+
+I chose this approach to keep permissions centralized rather than introducing separate access rules for individual notes.
+
+Having multiple permission mechanisms, such as per-note sharing or public links, would make authorization more complicated and increase the chances of accidentally exposing data across teams.
+
+### 2. Returning 404 for Resources Outside a User's Team
+
+When a user requests a team, member list, or note they don't have access to, the API returns `404 Not Found`.
+
+The response doesn't reveal the resource's name or any other identifying information. This means someone guessing resource IDs can't use the API to determine whether another team's data exists.
+
+There is one distinction: if a user is already a member of a team but isn't its owner, attempting to add or remove members returns `403 Forbidden`.
+
+At that point, the user already has access to the team, so returning a permission error is more useful than hiding the resource.
+
+### 3. Optimistic Concurrency for Note Updates
+
+Notes are stored as plain text strings. This keeps the data model simple while still allowing Markdown or other formatting to be supported in the future.
+
+For updates, I implemented optimistic concurrency control using the `updatedAt` timestamp.
+
+When a client retrieves a note, it receives the current timestamp. Any subsequent update must include that timestamp. If another user has modified the note in the meantime, the API returns `409 Conflict` along with the latest version.
+
+This prevents silent overwrites without requiring real-time collaboration or database locking for every edit.
+
+For the scope of this project, I felt this was a reasonable balance between protecting user data and keeping the implementation straightforward.
+
+## Potential Improvements
+
+Given more time, there are a few areas I would consider extending or refining.
+
+### Changes to Existing Functionality
+
+- **Note history:** Keep the existing concurrency checks and introduce stored revisions if users need to view or restore previous versions.
+- **Browser authentication:** Continue using bearer tokens for the API. If a browser-based client is introduced, add secure cookie-based authentication where appropriate.
+
+### Additional Features
+
+- Pending invitations for email addresses that don't have an account yet.
+- The ability to transfer ownership or leave a team once another owner exists.
+- A read-only role for users who shouldn't be able to modify notes.
+- Cursor-based pagination for larger teams.
+- PostgreSQL full-text search across note titles and bodies.
+- Audit records for membership changes and note deletions.
+- Soft deletion for notes.
+- Password reset functionality.
+- An OpenAPI specification generated from the existing Zod schemas.
+
+### Things I Would Keep Simple
+
+I would avoid introducing additional permission mechanisms alongside team membership. Per-note sharing, public links, and other access paths would add complexity without being necessary for the current product requirements.
+
+Similarly, once full-text search is implemented, I would replace the current title-only `ILIKE` filtering with PostgreSQL's full-text search capabilities.
+
+Real-time collaboration and file uploads would also remain out of scope unless the product requirements called for them.
+
+## Commit History
+
+The Git history is included as part of the submission. Each implementation milestone has its own commit, starting with the health check and ending with this README.
+
+This makes it easier to follow the development process and review the individual changes without having to work through the entire project diff at once.
