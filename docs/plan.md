@@ -2,7 +2,7 @@
 
 A small-team note service. One Hono process, Postgres, and bearer sessions. We build one milestone, watch its tests pass, then continue. A phase is done only when `pnpm test` is green for every test from that phase and every earlier phase.
 
-Status: Phase 0, waiting on acceptance. No application code yet.
+Status: Milestone 1.1 is implemented. `tests/health.test.ts` passes. Waiting on acceptance before 1.2.
 
 ## How we work
 
