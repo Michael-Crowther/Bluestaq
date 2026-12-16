@@ -35,6 +35,22 @@ export function bearerToken(header: string | undefined): string | null {
   return token;
 }
 
+export async function deleteSession(
+  db: AppDatabase,
+  header: string | undefined,
+  now: Date,
+): Promise<boolean> {
+  const token = bearerToken(header);
+  if (!token) {
+    return false;
+  }
+  const deleted = await db
+    .delete(sessions)
+    .where(and(eq(sessions.tokenHash, hashToken(token)), gt(sessions.expiresAt, now)))
+    .returning({ id: sessions.id });
+  return deleted.length > 0;
+}
+
 export async function userForBearer(
   db: AppDatabase,
   header: string | undefined,
