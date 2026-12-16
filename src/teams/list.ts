@@ -1,12 +1,13 @@
 import { eq } from "drizzle-orm";
 import type { AppDatabase } from "../db/client";
 import { memberships, teams } from "../db/schema";
+import { membershipRole, type MembershipRole } from "./role";
 
 export type TeamSummary = {
   id: string;
   name: string;
   personal: boolean;
-  role: "owner" | "member";
+  role: MembershipRole;
 };
 
 export async function listTeams(db: AppDatabase, userId: string): Promise<TeamSummary[]> {
@@ -25,11 +26,4 @@ export async function listTeams(db: AppDatabase, userId: string): Promise<TeamSu
     ...row,
     role: membershipRole(row.role),
   }));
-}
-
-function membershipRole(role: string): TeamSummary["role"] {
-  if (role === "owner" || role === "member") {
-    return role;
-  }
-  throw new Error(`Unknown membership role: ${role}`);
 }
