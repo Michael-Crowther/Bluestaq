@@ -12,6 +12,15 @@ export const noteSchema = z.object({
   body,
 });
 
+export const noteListSchema = z.object({
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+  q: z
+    .string()
+    .max(200)
+    .optional()
+    .transform((value) => (value ? value : undefined)),
+});
+
 export const notePatchSchema = z
   .object({
     title: title.optional(),

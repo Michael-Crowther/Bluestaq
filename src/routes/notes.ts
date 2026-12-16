@@ -41,7 +41,10 @@ export function registerNoteRoutes(app: Hono, db: AppDatabase, options: { now: (
       return c.json(notFound, 404);
     }
 
-    const result = await listNotes(db, user.id, c.req.param("teamId"));
+    const result = await listNotes(db, user.id, c.req.param("teamId"), {
+      limit: c.req.query("limit"),
+      q: c.req.query("q"),
+    });
     return c.json(result.body, result.status);
   });
 

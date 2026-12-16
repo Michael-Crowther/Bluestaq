@@ -2,7 +2,7 @@
 
 A small-team note service. One Hono process, Postgres, and bearer sessions. We build one milestone, watch its tests pass, then continue. A phase is done only when `pnpm test` is green for every test from that phase and every earlier phase.
 
-Status: Milestone 4.2 is implemented. Tests through `tests/notes-write.test.ts` pass. Waiting on acceptance before 4.3.
+Status: Milestone 4.3 is implemented. Tests through `tests/notes-list.test.ts` pass. Waiting on acceptance before Phase 5.
 
 ## How we work
 
@@ -340,7 +340,7 @@ No application code and no Vitest suite.
 - `limit=0` and `limit=101` return 400.
 - `q=plan` matches `Planning notes` and does not match a note whose title is `Other` and whose body contains `plan`.
 - A title that exists only on another team is absent.
-- A note titled `100% done` is returned for `q=%20%25%20done` after decoding, and `q=%` does not return a note titled `other`.
+- A note titled `100% done` is returned for `q=%25%20done` after decoding (`% done`). `q=%25` is a literal percent and does not return a note titled `other`.
 
 **Done when**
 
