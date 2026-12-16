@@ -7,4 +7,13 @@ export const createTeamSchema = z.object({
     .pipe(z.string().min(1).max(80)),
 });
 
-export const teamIdSchema = z.string().uuid();
+export const uuidSchema = z.string().uuid();
+
+export const teamIdSchema = uuidSchema;
+
+export const memberEmailSchema = z.object({
+  email: z
+    .string()
+    .transform((value) => value.trim().toLowerCase())
+    .pipe(z.string().min(1)),
+});

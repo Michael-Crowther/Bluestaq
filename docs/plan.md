@@ -2,7 +2,7 @@
 
 A small-team note service. One Hono process, Postgres, and bearer sessions. We build one milestone, watch its tests pass, then continue. A phase is done only when `pnpm test` is green for every test from that phase and every earlier phase.
 
-Status: Milestone 3.2 is implemented. Tests through `tests/teams.test.ts` pass. Waiting on acceptance before 3.3.
+Status: Milestone 3.3 is implemented. Tests through `tests/members.test.ts` pass. Waiting on acceptance before Phase 4.
 
 ## How we work
 
