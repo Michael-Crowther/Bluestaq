@@ -1,13 +1,23 @@
 import { Hono } from "hono";
+import type { AppDatabase } from "./db/client";
+import { errorBody } from "./http/error";
+import { registerAccountRoutes } from "./routes/accounts";
 
-export function createApp() {
+export type AppOptions = {
+  now?: () => Date;
+};
+
+export function createApp(db?: AppDatabase, options: AppOptions = {}) {
   const app = new Hono();
+  const now = () => options.now?.() ?? new Date();
 
   app.get("/health", (c) => c.json({ ok: true }));
 
-  app.notFound((c) =>
-    c.json({ error: { code: "NOT_FOUND", message: "Not found." } }, 404),
-  );
+  if (db) {
+    registerAccountRoutes(app, db, { now });
+  }
+
+  app.notFound((c) => c.json(errorBody("NOT_FOUND", "Not found."), 404));
 
   return app;
 }
