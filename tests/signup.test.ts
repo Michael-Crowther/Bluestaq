@@ -24,7 +24,7 @@ describe("signup", () => {
   });
 
   beforeEach(async () => {
-    await db.execute(sql`truncate table sessions, users restart identity cascade`);
+    await db.execute(sql`truncate table memberships, sessions, teams, users restart identity cascade`);
   });
 
   afterAll(async () => {

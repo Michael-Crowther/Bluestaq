@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { hashPassword } from "../auth/password";
 import { newSession, type PublicUser } from "../auth/session";
 import type { AppDatabase } from "../db/client";
-import { sessions, users } from "../db/schema";
+import { memberships, sessions, teams, users } from "../db/schema";
 import { errorBody } from "../http/error";
 
 export type SignupInput = {
@@ -43,6 +43,18 @@ export async function signUp(db: AppDatabase, input: SignupInput, now: Date): Pr
         userId: created.id,
         tokenHash: session.tokenHash,
         expiresAt: session.expiresAt,
+      });
+      const [team] = await tx
+        .insert(teams)
+        .values({ name, personal: true })
+        .returning({ id: teams.id });
+      if (!team) {
+        throw new Error("Signup did not return a team");
+      }
+      await tx.insert(memberships).values({
+        teamId: team.id,
+        userId: created.id,
+        role: "owner",
       });
       return created;
     });
